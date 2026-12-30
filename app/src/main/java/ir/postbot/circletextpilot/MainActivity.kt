@@ -17,6 +17,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
@@ -85,6 +87,7 @@ class MainActivity : ComponentActivity() {
         root.addView(count)
 
         addButton(root, "انتخاب چند عکس") { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        addButton(root, "استخراج متن همه عکس‌ها (OCR آفلاین)") { runOfflineOcr() }
         addButton(root, "فعال‌سازی دسترسی Accessibility") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             Toast.makeText(this, "Circle Text Pilot automation را روشن کن.", Toast.LENGTH_LONG).show()
@@ -115,6 +118,35 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(TextView(this).apply { textSize = 12f; setPadding(2, 6, 2, 6); text = "متن‌ها فقط روی همین گوشی ذخیره می‌شوند." })
         setContentView(root)
+    }
+
+    private fun runOfflineOcr() {
+        if (uris.isEmpty()) {
+            toast("ابتدا عکس‌ها را انتخاب کن")
+            return
+        }
+        status.text = "آماده‌سازی موتور OCR آفلاین..."
+        lifecycleScope.launch {
+            val processor = OcrBatchProcessor(this@MainActivity)
+            texts.clear()
+            repeat(uris.size) { texts.add("") }
+            saveState()
+            for (i in uris.indices) {
+                index = i
+                showCurrent()
+                status.text = "در حال خواندن عکس ${i + 1} از ${uris.size}..."
+                try {
+                    texts[i] = processor.recognize(uris[i])
+                    if (texts[i].isBlank()) texts[i] = "[متنی تشخیص داده نشد]"
+                } catch (e: Exception) {
+                    texts[i] = "[خطا در OCR: ${e.message ?: "نامشخص"}]"
+                }
+                saveState()
+                count.text = "پیشرفت: ${i + 1} از ${uris.size} | متن‌های آماده: ${texts.count { it.isNotBlank() }}"
+            }
+            status.text = "استخراج آفلاین تمام شد. متن‌ها را بررسی و سپس TXT ذخیره کن."
+            showCurrent()
+        }
     }
 
     private fun addButton(root: LinearLayout, label: String, action: () -> Unit) {
