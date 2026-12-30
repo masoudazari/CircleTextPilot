@@ -1,0 +1,3 @@
+[submodule "vendor/AKS-CircleToSearch"]
+	path = vendor/AKS-CircleToSearch
+	url = https://github.com/AKS-Labs/CircleToSearch.git
